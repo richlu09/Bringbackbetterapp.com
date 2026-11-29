@@ -19,6 +19,29 @@ async function authorized(request, secret) {
   return difference === 0;
 }
 
+async function readEvents(db, query) {
+  try {
+    return await db.prepare(query).all();
+  } catch (error) {
+    const detail = [error.message, error.cause?.message].join(' ');
+    if (!/no such table:\s*(?:main\.)?community_events\b/i.test(detail)) throw error;
+    // A freshly bound database can serve its first calendar request before schema setup.
+    await db.batch([
+      db.prepare(`CREATE TABLE IF NOT EXISTS community_events (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  date TEXT NOT NULL,
+  venue TEXT NOT NULL,
+  description TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  submitted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+)`),
+      db.prepare(`CREATE INDEX IF NOT EXISTS community_events_status_date ON community_events(status, date)`)
+    ]);
+    return db.prepare(query).all();
+  }
+}
+
 export async function onRequest({ request, env }) {
   const db = env.EVENTS_DB;
   if (!db || !env.EVENTS_ADMIN_TOKEN) {
@@ -38,7 +61,7 @@ export async function onRequest({ request, env }) {
       const query = admin
         ? `SELECT ${fields} FROM community_events WHERE status = 'pending' ORDER BY submitted_at LIMIT 100`
         : `SELECT ${fields} FROM community_events WHERE status = 'approved' AND date >= date('now', '-1 day') ORDER BY date, name LIMIT 100`;
-      const { results } = await db.prepare(query).all();
+      const { results } = await readEvents(db, query);
       return json({ events: results });
     }
 
