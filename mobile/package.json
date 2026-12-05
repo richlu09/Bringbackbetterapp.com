@@ -1,0 +1,19 @@
+{
+  "name": "bring-back-better-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo/AppEntry",
+  "scripts": {
+    "start": "expo start",
+    "test": "node --test",
+    "export": "expo export --platform ios --platform android"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "56.0.24",
+    "expo-notifications": "~56.0.26",
+    "react": "19.2.3",
+    "react-native": "0.85.3",
+    "react-native-safe-area-context": "~5.7.0"
+  }
+}
