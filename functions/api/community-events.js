@@ -59,7 +59,7 @@ export async function onRequest({ request, env }) {
 
     if (request.method === 'GET') {
       const query = admin
-        ? `SELECT ${fields} FROM community_events WHERE status = 'pending' ORDER BY submitted_at LIMIT 100`
+        ? `SELECT ${fields}, status FROM community_events WHERE status = 'pending' OR (status = 'approved' AND date >= date('now', '-1 day')) ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, submitted_at LIMIT 100`
         : `SELECT ${fields} FROM community_events WHERE status = 'approved' AND date >= date('now', '-1 day') ORDER BY date, name LIMIT 100`;
       const { results } = await readEvents(db, query);
       return json({ events: results });
@@ -67,7 +67,7 @@ export async function onRequest({ request, env }) {
 
     if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
     if (request.headers.get('origin') !== new URL(request.url).origin ||
-        request.headers.get('content-type') !== 'application/json') {
+        request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
       return json({ error: 'Submit the form from the Bring Back Better website.' }, 403);
     }
     const reader = request.body?.getReader();
@@ -98,11 +98,12 @@ export async function onRequest({ request, env }) {
       if (!['approved', 'rejected'].includes(data.status) || typeof data.id !== 'string') {
         return json({ error: 'Choose a valid review action.' }, 400);
       }
-      const result = await db.prepare("UPDATE community_events SET status = ? WHERE id = ? AND status = 'pending'")
-        .bind(data.status, data.id).run();
+      const result = await db.prepare("UPDATE community_events SET status = ? WHERE id = ? AND (status = 'pending' OR (status = 'approved' AND ? = 'rejected'))")
+        .bind(data.status, data.id, data.status).run();
       return result.meta.changes ? json({ saved: true }) : json({ error: 'This event has already been reviewed.' }, 409);
     }
 
+    if (data.ageConfirmed !== 'yes') return json({ error: 'Confirm you are 16 or older and have permission to share this event.' }, 400);
     const limits = { name: 100, date: 10, venue: 150, description: 800 };
     const values = Object.keys(limits).map(key => typeof data[key] === 'string' ? data[key].trim() : '');
     if (values.some((value, index) => !value || value.length > Object.values(limits)[index])) {
