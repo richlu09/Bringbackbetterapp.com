@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {localDay, isValidDay, normalizeEvents, reminderDate, makePersonal} from './domain.ts';
+import {localDay, isValidDay, normalizeEvents, combineCalendars, reminderDate, makePersonal} from './domain.ts';
 
 test('calendar dates are real and valid',()=>{
  assert.equal(isValidDay('2028-02-29'),true);
@@ -28,4 +28,12 @@ test('personal plan is private and rejects invalid input',()=>{
  assert.equal(makePersonal('Cleanup',day,'Park','').personal,true);
  assert.throws(()=>makePersonal('Cleanup','2000-01-01','Park',''));
  assert.throws(()=>makePersonal('',day,'Park',''));
+});
+
+test('existing independent listing is usable even when approved submissions are empty, then expires',()=>{
+ const independent={id:'curated-1',name:'Upcoming existing listing',date:'2027-01-03',venue:'Downtown Macon',description:'Independent event',sourceUrl:'https://visitmacon.org/events/'};
+ const approved={...independent,id:'approved-1',sourceUrl:'https://untrusted.example/'};
+ assert.deepEqual(combineCalendars({events:[]},{events:[independent]},new Date(2026,11,27)),[independent]);
+ assert.deepEqual(combineCalendars({events:[]},{events:[independent]},new Date(2027,0,4)),[]);
+ assert.equal(combineCalendars({events:[approved]},{events:[independent]},new Date(2026,11,27))[1].sourceUrl,undefined);
 });

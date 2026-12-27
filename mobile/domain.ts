@@ -1,4 +1,4 @@
-export type CommunityEvent = {id: string; name: string; date: string; venue: string; description: string};
+export type CommunityEvent = {id: string; name: string; date: string; venue: string; description: string; sourceUrl?: string};
 export type SavedEvent = CommunityEvent & { reminderId?: string; reminderAt?: string; personal?: boolean };
 export function localDay(date = new Date()) {
   return [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
@@ -11,9 +11,14 @@ export function isValidDay(day: string) {
 export function readableDate(day: string) {
   return new Intl.DateTimeFormat('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(day+'T00:00:00Z'));
 }
-export function normalizeEvents(payload: unknown): CommunityEvent[] {
+export function normalizeEvents(payload: unknown, now = new Date()): CommunityEvent[] {
   if (!payload || typeof payload !== 'object' || !('events' in payload) || !Array.isArray(payload.events)) throw new Error('The calendar returned an unexpected response.');
-  return payload.events.filter((event):event is CommunityEvent => !!event && typeof event.id==='string' && typeof event.name==='string' && typeof event.date==='string' && isValidDay(event.date) && typeof event.venue==='string' && typeof event.description==='string').filter(e=>e.date>=localDay()).sort((a,b)=>a.date.localeCompare(b.date));
+  return payload.events.filter((event):event is CommunityEvent => !!event && typeof event.id==='string' && typeof event.name==='string' && typeof event.date==='string' && isValidDay(event.date) && typeof event.venue==='string' && typeof event.description==='string').filter(e=>e.date>=localDay(now)).sort((a,b)=>a.date.localeCompare(b.date));
+}
+export function combineCalendars(community: unknown, curated: unknown, now = new Date()): CommunityEvent[] {
+  const submissions=normalizeEvents(community,now).map(({sourceUrl,...event})=>event);
+  const independent=normalizeEvents(curated,now).filter(e=>e.id.startsWith('curated-')&&typeof e.sourceUrl==='string'&&/^https:\/\//.test(e.sourceUrl));
+  return [...new Map([...independent,...submissions].map(e=>[e.id,e])).values()].sort((a,b)=>a.date.localeCompare(b.date));
 }
 export function reminderDate(day: string, previousDay: boolean, now = new Date()) {
   if (!isValidDay(day)) return null;

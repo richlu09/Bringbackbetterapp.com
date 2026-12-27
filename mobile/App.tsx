@@ -4,7 +4,8 @@ import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import {StatusBar} from 'expo-status-bar';
-import {CommunityEvent, SavedEvent, localDay, makePersonal, normalizeEvents, readableDate, reminderDate} from './domain';
+import {CommunityEvent, SavedEvent, localDay, makePersonal, combineCalendars, readableDate, reminderDate} from './domain';
+import bundledCurated from './curated-events.json';
 
 const BASE='https://bringbackbetterapp.com';
 const KEY='bbb.native.v1';
@@ -34,7 +35,7 @@ function EventDetails({event}:{event:CommunityEvent}){
 }
 function AppBody(){
  const [tab,setTab]=useState<Tab>('Home'),[data,setData]=useState<Data>(initial),[ready,setReady]=useState(false);
- const [events,setEvents]=useState<CommunityEvent[]>([]),[loading,setLoading]=useState(false),[error,setError]=useState('');
+ const [events,setEvents]=useState<CommunityEvent[]>(()=>combineCalendars({events:[]},bundledCurated)),[loading,setLoading]=useState(false),[error,setError]=useState('');
  const [name,setName]=useState(''),[date,setDate]=useState(''),[venue,setVenue]=useState(''),[details,setDetails]=useState('');
  const [pendingReminder,setPendingReminder]=useState<string|null>(null);
  const [hideArchived,setHideArchived]=useState(true);
@@ -43,7 +44,10 @@ function AppBody(){
  const load=useCallback(async()=>{
   setLoading(true);setError('');
   const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),15000);
-  try{const response=await fetch(BASE+'/api/community-events',{signal:controller.signal,headers:{Accept:'application/json'}});if(!response.ok)throw Error('The calendar is temporarily unavailable.');const next=normalizeEvents(await response.json());setEvents(next);}
+  try{const response=await fetch(BASE+'/api/community-events',{signal:controller.signal,headers:{Accept:'application/json'}});if(!response.ok)throw Error('The calendar is temporarily unavailable.');const submissions=await response.json();
+   let curated:unknown=bundledCurated;
+   try{const directory=await fetch(BASE+'/curated-events.json',{signal:controller.signal,headers:{Accept:'application/json'}});if(directory.ok){const candidate=await directory.json();combineCalendars({events:[]},candidate);curated=candidate;}}catch{}
+   const next=combineCalendars(submissions,curated);setEvents(next);}
   catch{setError('Could not refresh community submissions. Your saved events and official calendars are still available.');}
   finally{clearTimeout(timeout);setLoading(false);}
  },[]);
@@ -73,10 +77,10 @@ function AppBody(){
  return <SafeAreaView style={styles.safe} edges={['top','bottom']}><StatusBar style="light"/><View style={styles.top}><Text style={styles.brand}>BRING BACK <Text style={{color:'#ff8793'}}>BETTER</Text></Text><Text style={styles.topSubtitle}>Together we can</Text></View>
  <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
  {tab==='Home'&&<><View style={styles.hero}><Text style={styles.kicker}>MIDDLE GEORGIA · LOCAL FIRST</Text><Text style={styles.heroTitle}>Better starts with all of us.</Text><Text style={styles.heroBody}>Build stronger families and communities through kindness, respect, honesty and accountability.</Text><Button title="Find local events" onPress={()=>setTab('Events')}/></View><Card><Text style={styles.heading}>Small actions matter</Text><Text style={styles.body}>{data.done.length} of {challenges.length} kindness acts completed.</Text><Button title="My kindness checklist" secondary onPress={()=>setTab('Kindness')}/></Card><Card><Text style={styles.heading}>My plans</Text><Text style={styles.body}>{data.saved.length} saved event{data.saved.length===1?'':'s'}. Set reminders right on your phone.</Text><Button title="Open saved events" secondary onPress={()=>setTab('Saved')}/></Card><Button title="Share Bring Back Better" secondary onPress={()=>{Share.share({message:'Join Bring Back Better: '+BASE}).catch(()=>Alert.alert('Sharing unavailable'));}}/><Button title="Community guidelines & privacy" secondary onPress={()=>open(BASE+'/community-guidelines')}/></>}
- {tab==='Events'&&<><Text style={styles.pageTitle}>Community events</Text><Text style={styles.body}>Browse approved community listings, or explore official local calendars. Confirm details with the organizer.</Text><Button title={loading?'Refreshing…':'Refresh community listings'} onPress={load} disabled={loading}/>{loading&&<ActivityIndicator color={colors.navy}/>}
+ {tab==='Events'&&<><Text style={styles.pageTitle}>Community events</Text><Text style={styles.body}>Browse approved community listings and independent events, or explore official local calendars. Confirm details with the organizer.</Text><Button title={loading?'Refreshing…':'Refresh community listings'} onPress={load} disabled={loading}/>{loading&&<ActivityIndicator color={colors.navy}/>}
  {error!==''&&<Text accessibilityRole="alert" style={styles.meta}>{error}</Text>}
- {!loading&&!error&&events.filter(e=>!data.hidden.includes(e.id)).length===0&&<Card><Text style={styles.body}>No community-submitted events are currently approved. Try one of the official local calendars below.</Text></Card>}
- {events.filter(e=>!data.hidden.includes(e.id)).map(event=><Card key={event.id}><EventDetails event={event}/><Button title={data.saved.some(e=>e.id===event.id)?'Saved':'Save event'} secondary onPress={()=>save(event)} disabled={data.saved.some(e=>e.id===event.id)}/><Button title="Hide this listing on my phone" secondary onPress={()=>setData(d=>({...d,hidden:[...d.hidden,event.id]}))}/></Card>)}
+ {!loading&&!error&&events.filter(e=>!data.hidden.includes(e.id)).length===0&&<Card><Text style={styles.body}>No upcoming listings are currently available. Try one of the official local calendars below.</Text></Card>}
+ {events.filter(e=>!data.hidden.includes(e.id)).map(event=><Card key={event.id}><EventDetails event={event}/>{event.sourceUrl&&<Button title="Official event information" secondary onPress={()=>open(event.sourceUrl!)}/>}<Button title={data.saved.some(e=>e.id===event.id)?'Saved':'Save event'} secondary onPress={()=>save(event)} disabled={data.saved.some(e=>e.id===event.id)}/><Button title="Hide this listing on my phone" secondary onPress={()=>setData(d=>({...d,hidden:[...d.hidden,event.id]}))}/></Card>)}
  <Text style={styles.heading}>Official local calendars</Text>{links.map(([label,url])=><Button key={url} title={label} secondary onPress={()=>open(url)}/>)}<Text style={styles.meta}>Independent calendars are not sponsored or hosted by Bring Back Better.</Text>
  <Button title="Submit an event for review on the website" secondary onPress={()=>open(BASE+'/community-events')}/>{data.hidden.length>0&&<Button title="Show hidden listings" secondary onPress={()=>setData(d=>({...d,hidden:[]}))}/>}</>}
  {tab==='Saved'&&<><Text style={styles.pageTitle}>My saved events</Text><Text style={styles.body}>Your personal plans and notification settings stay on this phone.</Text><Button title={hideArchived?'Show past events':'Hide past events'} secondary onPress={()=>setHideArchived(x=>!x)}/>{data.saved.filter(e=>!hideArchived||e.date>=localDay()).sort((a,b)=>a.date.localeCompare(b.date)).map(event=><Card key={event.id}><EventDetails event={event}/><Text style={styles.meta}>{event.personal?'Private plan':'Saved community listing; recheck the organizer before attending.'}</Text>{event.reminderAt&&<><Text style={styles.meta}>Reminder: {new Date(event.reminderAt).toLocaleString()}</Text><Button title="Cancel reminder" secondary onPress={()=>cancelReminder(event)}/></>}

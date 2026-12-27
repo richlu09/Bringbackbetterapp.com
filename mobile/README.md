@@ -1,7 +1,7 @@
 # Bring Back Better — native app source
-This branch is intentionally separate from the live Cloudflare website. It is a
+This SDK 58 revision supersedes the earlier SDK 56 native-store-preview for future development; the older branch is preserved. The original proposed store identifier com.bringbackbetterapp.community is retained. This branch is intentionally separate from the live Cloudflare website. It is a
 React Native Expo project targeting iPhone and Android. It reads the production
-approved-events API without sending credentials, and supports saved events,
+approved-events API without sending credentials, refreshes an independent directory from /curated-events.json and includes the existing current Macon listing as an offline fallback for first-run testing (filtered automatically after its final date), and supports saved events,
 private event ideas, local reminder scheduling, a kindness checklist and links
 to existing assistance services. No account data, donations or payments are
 collected in this release. The web version remains live separately.
@@ -28,5 +28,5 @@ private applications and accounts are intentionally not enabled until the
 owner has a compliant verified-provider process and payment setup.
 
 Verified on the cloud build computer: dependency install, strict TypeScript
-checking, four domain tests, and successful iOS and Android Metro bundle
+checking, five domain tests, and successful iOS and Android Metro bundle
 exports. Signed installable binaries and physical device tests are pending.

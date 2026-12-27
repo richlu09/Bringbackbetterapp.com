@@ -8,11 +8,11 @@
     "userInterfaceStyle": "light",
     "scheme": "bringbackbetter",
     "ios": {
-      "bundleIdentifier": "com.bringbackbetterapp.mobile",
+      "bundleIdentifier": "com.bringbackbetterapp.community",
       "supportsTablet": true
     },
     "android": {
-      "package": "com.bringbackbetterapp.mobile",
+      "package": "com.bringbackbetterapp.community",
       "adaptiveIcon": {
         "backgroundColor": "#102e60",
         "foregroundImage": "./assets/android-icon-foreground.png"
