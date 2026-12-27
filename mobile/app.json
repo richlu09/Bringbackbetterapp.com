@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Bring Back Better",
+    "slug": "bring-back-better",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "bringbackbetter",
+    "ios": {
+      "bundleIdentifier": "com.bringbackbetterapp.mobile",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.bringbackbetterapp.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#102e60",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": true
+    },
+    "plugins": [
+      ["expo-notifications", {"defaultChannel": "event-reminders"}]
+    ]
+  }
+}
